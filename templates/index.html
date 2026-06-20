@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shenxiang Player - Premium Video Stream</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Video.js CSS -->
+  <link href="https://vjs.zencdn.net/8.3.0/video-js.css" rel="stylesheet" />
+  
+  <style>
+    body {
+      background-color: #0c0f16;
+      color: #e2e8f0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .video-card:hover .play-overlay {
+      opacity: 1;
+    }
+    /* Kustomisasi scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <!-- Logo -->
+      <a href="/" class="flex items-center gap-3">
+        <div class="bg-gradient-to-tr from-amber-500 to-rose-600 p-2 rounded-lg text-white shadow-md">
+          <i class="fa-solid fa-play-css fa-circle-play text-2xl"></i>
+        </div>
+        <span class="text-xl font-bold tracking-wider bg-gradient-to-r from-amber-400 to-rose-500 bg-clip-text text-transparent">SHENXIANG VIDEO</span>
+      </a>
+
+      <!-- Pencarian -->
+      <form action="/" method="GET" class="flex items-center bg-slate-800 border border-slate-700 rounded-full px-4 py-2 w-full max-w-md focus-within:border-amber-500 transition">
+        <input type="text" name="search" placeholder="Cari judul film atau subkategori..." value="{{ search_query }}" class="bg-transparent outline-none w-full text-sm text-slate-200 placeholder-slate-500">
+        {% if selected_category %}
+          <input type="hidden" name="category" value="{{ selected_category }}">
+        {% endif %}
+        <button type="submit" class="text-slate-400 hover:text-amber-500 transition">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+      </form>
+
+      <!-- Aksi Sync -->
+      <button onclick="syncData()" id="syncBtn" class="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-semibold px-5 py-2.5 rounded-full text-sm shadow-md transition transform active:scale-95">
+        <i class="fa-solid fa-rotate"></i>
+        <span>Sinkronisasi Live</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-7xl mx-auto px-4 py-8 flex-grow w-full flex flex-col lg:flex-row gap-8">
+    
+    <!-- Sidebar Kategori -->
+    <aside class="w-full lg:w-64 shrink-0">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl sticky top-24">
+        <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Kategori Film</h2>
+        <div class="flex flex-wrap lg:flex-col gap-2">
+          <!-- All Categories -->
+          <a href="/" class="flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition duration-200 {% if not selected_category %} bg-amber-500 text-slate-950 {% else %} bg-slate-800 text-slate-300 hover:bg-slate-750 hover:text-white {% endif %}">
+            <span>Semua Kategori</span>
+            <i class="fa-solid fa-border-all"></i>
+          </a>
+          <!-- Category List -->
+          {% for cat in categories %}
+            <a href="/?category={{ cat }}" class="flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition duration-200 {% if selected_category == cat %} bg-amber-500 text-slate-950 {% else %} bg-slate-850 hover:bg-slate-800 text-slate-300 hover:text-white {% endif %}">
+              <span>{{ cat }}</span>
+              <i class="fa-solid fa-chevron-right text-xs"></i>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Grid Video -->
+    <section class="flex-grow">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-white">
+            {% if selected_category %}{{ selected_category }}{% else %}Semua Koleksi{% endif %}
+          </h1>
+          <p class="text-sm text-slate-400 mt-1">Ditemukan {{ total_videos }} video</p>
+        </div>
+      </div>
+
+      {% if not videos %}
+        <!-- Tampilan Kosong -->
+        <div class="bg-slate-900 border border-dashed border-slate-800 rounded-2xl p-12 text-center shadow-xl">
+          <div class="text-5xl text-slate-600 mb-4"><i class="fa-solid fa-circle-exclamation"></i></div>
+          <h3 class="text-lg font-bold text-slate-300">Video Tidak Ditemukan</h3>
+          <p class="text-sm text-slate-500 mt-1">Coba bersihkan pencarian atau lakukan sinkronisasi data.</p>
+          <a href="/" class="inline-block mt-4 text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-amber-500 px-6 py-2.5 rounded-full transition">Kembali ke Beranda</a>
+        </div>
+      {% else %}
+        <!-- Grid List -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+          {% for v in videos %}
+            <div class="video-card bg-slate-900 border border-slate-800/80 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl hover:border-slate-700 transition duration-300 flex flex-col">
+              <!-- Thumbnail -->
+              <div class="relative aspect-video bg-slate-950 overflow-hidden cursor-pointer" onclick="openPlayer('{{ v.m3u8_url }}', '{{ v.title }}', '{{ v.mp4_url }}')">
+                <img src="{{ v.cover_image }}" onerror="this.src='https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=600&auto=format&fit=crop'" alt="Cover" class="w-full h-full object-cover transform hover:scale-105 transition duration-500">
+                <!-- Durasi Badge -->
+                <span class="absolute bottom-2.5 right-2.5 bg-slate-950/80 backdrop-blur-sm text-amber-400 text-xs font-bold px-2 py-0.5 rounded-md">{{ v.duration }}</span>
+                <!-- Play Overlay -->
+                <div class="play-overlay absolute inset-0 bg-slate-950/60 flex items-center justify-center opacity-0 transition duration-300">
+                  <div class="bg-amber-500 hover:bg-amber-600 text-slate-950 p-4 rounded-full shadow-lg transform scale-90 hover:scale-100 transition duration-300">
+                    <i class="fa-solid fa-play text-xl pl-0.5"></i>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Detail info -->
+              <div class="p-4 flex-grow flex flex-col justify-between">
+                <div>
+                  <!-- Tag Kategori -->
+                  <div class="flex items-center gap-2 mb-2">
+                    <span class="bg-slate-800 text-slate-300 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md">{{ v.category }}</span>
+                    <span class="bg-amber-500/10 text-amber-400 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md">{{ v.subcategory }}</span>
+                  </div>
+                  <!-- Judul -->
+                  <h3 class="font-semibold text-slate-100 line-clamp-2 text-sm leading-snug hover:text-amber-400 cursor-pointer transition" onclick="openPlayer('{{ v.m3u8_url }}', '{{ v.title }}', '{{ v.mp4_url }}')">
+                    {{ v.title }}
+                  </h3>
+                </div>
+
+                <!-- Footer Video Info -->
+                <div class="flex items-center justify-between border-t border-slate-800 mt-4 pt-3 text-xs text-slate-500">
+                  <div class="flex items-center gap-3">
+                    <span><i class="fa-solid fa-eye mr-1"></i> {{ "{:,}".format(v.views) }}</span>
+                    <span><i class="fa-solid fa-thumbs-up mr-1 text-rose-500/75"></i> {{ "{:,}".format(v.likes) }}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <!-- Play button -->
+                    <button onclick="openPlayer('{{ v.m3u8_url }}', '{{ v.title }}', '{{ v.mp4_url }}')" class="bg-slate-800 hover:bg-amber-500 text-slate-300 hover:text-slate-950 p-2 rounded-lg transition" title="Putar">
+                      <i class="fa-solid fa-play"></i>
+                    </button>
+                    <!-- Download button -->
+                    {% if v.mp4_url %}
+                      <a href="{{ v.mp4_url }}" target="_blank" class="bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white p-2 rounded-lg transition" title="Download MP4">
+                        <i class="fa-solid fa-download"></i>
+                      </a>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if total_pages > 1 %}
+          <div class="flex items-center justify-center gap-2 mt-12">
+            <!-- Prev -->
+            {% if page > 1 %}
+              <a href="/?page={{ page - 1 }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 px-4 py-2 rounded-xl transition text-sm">
+                <i class="fa-solid fa-arrow-left mr-1"></i> Sebelumnya
+              </a>
+            {% endif %}
+
+            <!-- Pages -->
+            <span class="text-sm text-slate-400 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl">
+              Halaman {{ page }} dari {{ total_pages }}
+            </span>
+
+            <!-- Next -->
+            {% if page < total_pages %}
+              <a href="/?page={{ page + 1 }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 px-4 py-2 rounded-xl transition text-sm">
+                Selanjutnya <i class="fa-solid fa-arrow-right ml-1"></i>
+              </a>
+            {% endif %}
+          </div>
+        {% endif %}
+      {% endif %}
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-slate-950 border-t border-slate-900 py-6 text-center text-xs text-slate-600 mt-12">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p>&copy; 2026 Shenxiang Premium Stream. Dibuat untuk Pair Programming.</p>
+      <div class="flex gap-4">
+        <a href="#" class="hover:text-amber-500">Kebijakan Privasi</a>
+        <a href="#" class="hover:text-amber-500 font-semibold text-amber-500/80">Support: zhanzhang688@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Video Player -->
+  <div id="playerModal" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl max-w-4xl w-full flex flex-col relative animate-fade-in">
+      
+      <!-- Header Modal -->
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-slate-100 text-lg line-clamp-1">Memuat video...</h3>
+        <button onclick="closePlayer()" class="bg-slate-800 hover:bg-rose-600 text-slate-400 hover:text-white p-2 rounded-xl transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Player Area -->
+      <div class="aspect-video w-full bg-black relative">
+        <video id="my-video" class="video-js vjs-default-skin vjs-big-play-centered w-full h-full" controls preload="auto" data-setup="{}">
+          <p class="vjs-no-js">
+            Untuk melihat video ini, aktifkan JavaScript atau gunakan browser modern yang mendukung HTML5 Video.
+          </p>
+        </video>
+      </div>
+
+      <!-- Footer Modal (Tautan Download) -->
+      <div class="p-5 border-t border-slate-800 bg-slate-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="text-xs text-slate-500">
+          <i class="fa-solid fa-circle-info mr-1 text-amber-500"></i> Jika video lambat diputar, silakan unduh langsung video dalam format MP4.
+        </div>
+        <a id="modalDownloadLink" href="#" target="_blank" class="bg-gradient-to-r from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white font-semibold text-sm px-6 py-2.5 rounded-full text-center shadow-lg transition">
+          <i class="fa-solid fa-download mr-1.5"></i> Download Video MP4
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video.js JS -->
+  <script src="https://vjs.zencdn.net/8.3.0/video.js"></script>
+  
+  <script>
+    let player;
+    
+    // Inisialisasi VideoJS
+    document.addEventListener('DOMContentLoaded', () => {
+      player = videojs('my-video', {
+        fluid: true,
+        playbackRates: [0.5, 1, 1.25, 1.5, 2]
+      });
+    });
+
+    // Buka Modal Player
+    function openPlayer(m3u8Url, title, mp4Url) {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('playerModal').classList.remove('hidden');
+      document.getElementById('playerModal').classList.add('flex');
+      
+      // Link download
+      const downloadBtn = document.getElementById('modalDownloadLink');
+      if (mp4Url) {
+        downloadBtn.href = mp4Url;
+        downloadBtn.style.display = 'inline-block';
+      } else {
+        downloadBtn.style.display = 'none';
+      }
+      
+      // Set Video Source
+      player.src({
+        src: m3u8Url,
+        type: 'application/x-mpegURL'
+      });
+      
+      // Mainkan video
+      player.ready(() => {
+        player.play().catch(error => {
+          console.log("Auto-play diblokir oleh browser:", error);
+        });
+      });
+    }
+
+    // Tutup Modal Player
+    function closePlayer() {
+      player.pause();
+      document.getElementById('playerModal').classList.add('hidden');
+      document.getElementById('playerModal').classList.remove('flex');
+    }
+
+    // Tutup modal jika user klik di luar kotak modal
+    window.onclick = function(event) {
+      const modal = document.getElementById('playerModal');
+      if (event.target === modal) {
+        closePlayer();
+      }
+    }
+
+    // Fungsi Sinkronisasi Live
+    async function syncData() {
+      const btn = document.getElementById('syncBtn');
+      const icon = btn.querySelector('i');
+      const text = btn.querySelector('span');
+      
+      // Ganti state loading
+      btn.disabled = true;
+      btn.classList.add('opacity-75', 'cursor-not-allowed');
+      icon.classList.add('fa-spin');
+      text.innerText = 'Mensinkronkan...';
+      
+      try {
+        const response = await fetch('/api/sync', {
+          method: 'POST'
+        });
+        const result = await response.json();
+        
+        if (response.ok) {
+          alert(result.message);
+          window.location.reload(); // Muat ulang halaman untuk memperbarui data
+        } else {
+          alert("Gagal Sinkronisasi: " + result.message);
+        }
+      } catch (error) {
+        alert("Terjadi kesalahan jaringan.");
+      } finally {
+        // Reset button state
+        btn.disabled = false;
+        btn.classList.remove('opacity-75', 'cursor-not-allowed');
+        icon.classList.remove('fa-spin');
+        text.innerText = 'Sinkronisasi Live';
+      }
+    }
+  </script>
+</body>
+</html>
